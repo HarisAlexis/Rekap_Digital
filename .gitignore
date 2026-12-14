@@ -1,0 +1,18 @@
+# Database & secrets (jangan pernah commit ke Git)
+backend/data/*.db
+backend/data/*.db-wal
+backend/data/*.db-shm
+*.sqlite
+*.db
+.env
+.env.*
+
+# Node
+node_modules/
+
+# Flutter / Dart
+recap_digital/.dart_tool/
+recap_digital/.flutter-plugins-dependencies
+recap_digital/build/
+recap_digital/.idea/
+*.iml
