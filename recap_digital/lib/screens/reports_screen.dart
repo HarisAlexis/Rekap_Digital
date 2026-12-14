@@ -130,7 +130,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     anchorDate: _anchorDate,
                     records: filtered,
                     cartNames: cartMap,
-                    actorName: auth.currentUser?.name ?? '-',
+                    actorName: auth.currentUser.name,
                     isVendorView: widget.isVendorView,
                   ),
                   icon: const Icon(Icons.picture_as_pdf),

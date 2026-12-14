@@ -50,3 +50,4 @@ jobs:
           draft: false
           prerelease: false
           files: recap_digital/build/app/outputs/flutter-apk/app-release.apk
+

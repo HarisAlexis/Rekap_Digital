@@ -1,12 +1,14 @@
 import 'package:idb_shim/idb_browser.dart';
 
+import '../models/assignment_model.dart';
+import '../models/audit_log_model.dart';
 import '../models/cart_model.dart';
 import '../models/daily_record_model.dart';
-import '../models/sync_operation_model.dart';
+import '../models/user_model.dart';
 import 'local_store.dart';
 
 class IndexedDbLocalStore implements LocalStore {
-  static const _dbName = 'pentol_asik_digital_v1';
+  static const _dbName = 'pentol_asik_offline_v2';
   static const _storeName = 'kv_store';
   Database? _db;
 
@@ -37,8 +39,6 @@ class IndexedDbLocalStore implements LocalStore {
     return db;
   }
 
-  String _k(String ownerUserId, String bucket) => '${ownerUserId}__$bucket';
-
   Future<List<Map<String, dynamic>>> _readList(String key) async {
     final txn = _database.transaction(_storeName, idbModeReadOnly);
     final raw = await txn.objectStore(_storeName).getObject(key);
@@ -55,55 +55,51 @@ class IndexedDbLocalStore implements LocalStore {
     await txn.completed;
   }
 
-  @override
-  Future<void> saveCarts(String ownerUserId, List<CartModel> carts) async {
-    await _writeList(
-      _k(ownerUserId, 'carts'),
-      carts.map((c) => c.toJson()).toList(),
-    );
-  }
-
-  @override
-  Future<List<CartModel>> getCarts(String ownerUserId) async {
-    final rows = await _readList(_k(ownerUserId, 'carts'));
-    return rows.map(CartModel.fromJson).toList();
-  }
-
-  @override
-  Future<void> upsertRecord(String ownerUserId, DailyRecordModel record) async {
-    final list = await _readList(_k(ownerUserId, 'records'));
-    final idx = list.indexWhere((e) => e['id'] == record.id);
+  Future<void> _upsertItem(String key, Map<String, dynamic> item) async {
+    final list = await _readList(key);
+    final idx = list.indexWhere((e) => e['id'] == item['id']);
     if (idx >= 0) {
-      list[idx] = record.toJson();
+      list[idx] = item;
     } else {
-      list.insert(0, record.toJson());
+      list.insert(0, item);
     }
-    await _writeList(_k(ownerUserId, 'records'), list);
+    await _writeList(key, list);
   }
 
   @override
-  Future<void> replaceSyncedRecords(
-    String ownerUserId,
-    List<DailyRecordModel> records,
-    Set<String> pendingEntityIds,
-  ) async {
-    final existing = await _readList(_k(ownerUserId, 'records'));
-    final keptPending = existing
-        .where((e) => pendingEntityIds.contains(e['id']))
+  Future<List<CartModel>> getCarts() async {
+    final list = (await _readList('carts')).map(CartModel.fromJson).toList();
+    list.sort((a, b) => a.cartCode.compareTo(b.cartCode));
+    return list;
+  }
+
+  @override
+  Future<void> upsertCart(CartModel cart) =>
+      _upsertItem('carts', cart.toJson());
+
+  @override
+  Future<List<UserModel>> getVendors() async {
+    return (await _readList('vendors')).map(UserModel.fromJson).toList();
+  }
+
+  @override
+  Future<void> upsertVendor(UserModel vendor) =>
+      _upsertItem('vendors', vendor.toJson());
+
+  @override
+  Future<List<VendorCartAssignmentModel>> getAssignments() async {
+    return (await _readList('assignments'))
+        .map(VendorCartAssignmentModel.fromJson)
         .toList();
-    final merged = [
-      ...keptPending,
-      ...records
-          .where((r) => !r.isVoid && !pendingEntityIds.contains(r.id))
-          .map((r) => r.toJson()),
-    ];
-    await _writeList(_k(ownerUserId, 'records'), merged);
   }
 
   @override
-  Future<List<DailyRecordModel>> getRecords(String ownerUserId) async {
-    final rows = await _readList(_k(ownerUserId, 'records'));
-    final list = rows
+  Future<void> upsertAssignment(VendorCartAssignmentModel assignment) =>
+      _upsertItem('assignments', assignment.toJson());
+
+  @override
+  Future<List<DailyRecordModel>> getRecords() async {
+    final list = (await _readList('daily_records'))
         .map(DailyRecordModel.fromJson)
         .where((r) => !r.isVoid)
         .toList();
@@ -112,82 +108,20 @@ class IndexedDbLocalStore implements LocalStore {
   }
 
   @override
-  Future<void> enqueueOperation(SyncOperationModel op) async {
-    final list = await _readList(_k(op.ownerUserId, 'sync_queue'));
-    final map = {
-      'id': op.id,
-      'owner_user_id': op.ownerUserId,
-      'operation_type': op.operationType,
-      'entity_id': op.entityId,
-      'payload': op.payload,
-      'base_version': op.baseVersion,
-      'created_at': op.createdAt,
-      'status': op.status,
-      'retry_count': op.retryCount,
-      'last_error': op.lastError,
-    };
-    final idx = list.indexWhere((e) => e['id'] == op.id);
-    if (idx >= 0) {
-      list[idx] = map;
-    } else {
-      list.add(map);
-    }
-    await _writeList(_k(op.ownerUserId, 'sync_queue'), list);
+  Future<void> upsertRecord(DailyRecordModel record) =>
+      _upsertItem('daily_records', record.toJson());
+
+  @override
+  Future<List<AuditLogModel>> getAuditLogs() async {
+    return (await _readList('audit_logs')).map(AuditLogModel.fromJson).toList();
   }
 
   @override
-  Future<List<SyncOperationModel>> getSyncQueue(String ownerUserId) async {
-    final rows = await _readList(_k(ownerUserId, 'sync_queue'));
-    return rows
-        .map(
-          (r) => SyncOperationModel(
-            id: r['id'] as String,
-            ownerUserId: r['owner_user_id'] as String,
-            operationType: r['operation_type'] as String,
-            entityId: r['entity_id'] as String,
-            payload: Map<String, dynamic>.from(r['payload'] as Map),
-            baseVersion: (r['base_version'] as num?)?.toInt(),
-            createdAt: r['created_at'] as String,
-            status: r['status'] as String,
-            retryCount: (r['retry_count'] as num).toInt(),
-            lastError: (r['last_error'] ?? '') as String,
-          ),
-        )
-        .toList();
-  }
-
-  @override
-  Future<void> removeSyncOperation(String ownerUserId, String opId) async {
-    final list = await _readList(_k(ownerUserId, 'sync_queue'));
-    list.removeWhere((e) => e['id'] == opId);
-    await _writeList(_k(ownerUserId, 'sync_queue'), list);
-  }
-
-  @override
-  Future<void> addSyncLog(String ownerUserId, SyncLogModel log) async {
-    final list = await _readList(_k(ownerUserId, 'sync_logs'));
+  Future<void> addAuditLog(AuditLogModel log) async {
+    final list = await _readList('audit_logs');
     list.insert(0, log.toJson());
-    if (list.length > 50) list.removeRange(50, list.length);
-    await _writeList(_k(ownerUserId, 'sync_logs'), list);
-  }
-
-  @override
-  Future<List<SyncLogModel>> getSyncLogs(String ownerUserId) async {
-    final rows = await _readList(_k(ownerUserId, 'sync_logs'));
-    return rows.map(SyncLogModel.fromJson).toList();
-  }
-
-  @override
-  Future<void> clearUserData(
-    String ownerUserId, {
-    bool keepPendingQueue = false,
-  }) async {
-    await _writeList(_k(ownerUserId, 'carts'), []);
-    await _writeList(_k(ownerUserId, 'sync_logs'), []);
-    if (!keepPendingQueue) {
-      await _writeList(_k(ownerUserId, 'records'), []);
-      await _writeList(_k(ownerUserId, 'sync_queue'), []);
-    }
+    if (list.length > 100) list.removeRange(100, list.length);
+    await _writeList('audit_logs', list);
   }
 }
 

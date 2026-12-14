@@ -1,6 +1,8 @@
+import '../models/assignment_model.dart';
+import '../models/audit_log_model.dart';
 import '../models/cart_model.dart';
 import '../models/daily_record_model.dart';
-import '../models/sync_operation_model.dart';
+import '../models/user_model.dart';
 import 'local_store_stub.dart'
     if (dart.library.io) 'local_store_io.dart'
     if (dart.library.js_interop) 'local_store_web.dart'
@@ -9,28 +11,20 @@ import 'local_store_stub.dart'
 abstract class LocalStore {
   Future<void> init();
 
-  Future<void> saveCarts(String ownerUserId, List<CartModel> carts);
-  Future<List<CartModel>> getCarts(String ownerUserId);
+  Future<List<CartModel>> getCarts();
+  Future<void> upsertCart(CartModel cart);
 
-  Future<void> upsertRecord(String ownerUserId, DailyRecordModel record);
-  Future<void> replaceSyncedRecords(
-    String ownerUserId,
-    List<DailyRecordModel> records,
-    Set<String> pendingEntityIds,
-  );
-  Future<List<DailyRecordModel>> getRecords(String ownerUserId);
+  Future<List<UserModel>> getVendors();
+  Future<void> upsertVendor(UserModel vendor);
 
-  Future<void> enqueueOperation(SyncOperationModel op);
-  Future<List<SyncOperationModel>> getSyncQueue(String ownerUserId);
-  Future<void> removeSyncOperation(String ownerUserId, String opId);
+  Future<List<VendorCartAssignmentModel>> getAssignments();
+  Future<void> upsertAssignment(VendorCartAssignmentModel assignment);
 
-  Future<void> addSyncLog(String ownerUserId, SyncLogModel log);
-  Future<List<SyncLogModel>> getSyncLogs(String ownerUserId);
+  Future<List<DailyRecordModel>> getRecords();
+  Future<void> upsertRecord(DailyRecordModel record);
 
-  Future<void> clearUserData(
-    String ownerUserId, {
-    bool keepPendingQueue = false,
-  });
+  Future<List<AuditLogModel>> getAuditLogs();
+  Future<void> addAuditLog(AuditLogModel log);
 }
 
 LocalStore createPlatformLocalStore() => impl.createLocalStoreImpl();

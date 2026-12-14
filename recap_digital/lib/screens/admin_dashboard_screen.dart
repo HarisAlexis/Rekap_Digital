@@ -36,7 +36,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final user = auth.currentUser!;
+    final user = auth.currentUser;
     final isDesktop = MediaQuery.of(context).size.width >= 840;
 
     const destinations = [
@@ -60,11 +60,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         selectedIcon: Icon(Icons.assessment),
         label: 'Laporan',
       ),
-      NavigationDestination(
-        icon: Icon(Icons.sync_alt),
-        selectedIcon: Icon(Icons.sync_alt),
-        label: 'Sinkron',
-      ),
     ];
 
     const pages = [
@@ -72,7 +67,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       CartVendorManagementScreen(),
       TransactionsScreen(),
       ReportsScreen(isVendorView: false),
-      _AdminSyncTab(),
     ];
 
     return Scaffold(
@@ -95,14 +89,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             tooltip: 'Muat ulang',
             onPressed: () => context.read<RecordsProvider>().loadData(),
             icon: const Icon(Icons.refresh),
-          ),
-          IconButton(
-            tooltip: 'Keluar',
-            onPressed: () async {
-              await context.read<RecordsProvider>().clearCacheOnLogout();
-              await auth.logout();
-            },
-            icon: const Icon(Icons.logout),
           ),
         ],
       ),
@@ -130,7 +116,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                   child: ConnectionBanner(
                     status: auth.syncStatus,
-                    pendingCount: auth.pendingQueueCount,
                     isDemoMode: false,
                   ),
                 ),
@@ -316,92 +301,6 @@ class _RecordStatusCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _AdminSyncTab extends StatelessWidget {
-  const _AdminSyncTab();
-
-  @override
-  Widget build(BuildContext context) {
-    final prov = context.watch<RecordsProvider>();
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      children: [
-        Text(
-          'Antrean Mutasi Lokal (${prov.syncQueue.length})',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        if (prov.syncQueue.isEmpty)
-          const EmptyStateView(
-            title: 'Antrean Kosong',
-            message: 'Semua perubahan lokal telah tersinkron dengan server.',
-            icon: Icons.cloud_done_outlined,
-          )
-        else
-          ...prov.syncQueue.map(
-            (op) => Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: Icon(
-                  op.status == 'conflict'
-                      ? Icons.warning_amber
-                      : Icons.schedule_send,
-                  color: op.status == 'conflict'
-                      ? AppColors.redWarning
-                      : AppColors.orangeAccent,
-                ),
-                title: Text('${op.operationType.toUpperCase()} (${op.status})'),
-                subtitle: Text(
-                  op.lastError.isNotEmpty ? op.lastError : op.createdAt,
-                ),
-                trailing: op.status == 'conflict'
-                    ? TextButton(
-                        onPressed: () => prov.resolveConflictUseServer(op),
-                        child: const Text('Gunakan Versi Server'),
-                      )
-                    : null,
-              ),
-            ),
-          ),
-        const SizedBox(height: 16),
-        Text(
-          'Riwayat Sinkronisasi',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        if (prov.syncLogs.isEmpty)
-          const EmptyStateView(
-            title: 'Belum Ada Riwayat',
-            message:
-                'Log sinkronisasi akan muncul setelah proses sinkronisasi.',
-            icon: Icons.history,
-          )
-        else
-          ...prov.syncLogs.map(
-            (log) => Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: Icon(
-                  log.status == 'success'
-                      ? Icons.check_circle_outline
-                      : (log.status == 'conflict'
-                            ? Icons.warning_amber
-                            : Icons.error_outline),
-                  color: log.status == 'success'
-                      ? AppColors.greenSuccess
-                      : (log.status == 'conflict'
-                            ? AppColors.orangeAccent
-                            : AppColors.redWarning),
-                ),
-                title: Text(log.message),
-                subtitle: Text(log.timestamp),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

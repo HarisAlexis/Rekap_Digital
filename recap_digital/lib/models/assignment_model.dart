@@ -28,4 +28,13 @@ class VendorCartAssignmentModel {
           : (activeRaw == true || activeRaw == 1),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'user_id': userId,
+    'cart_id': cartId,
+    'valid_from': validFrom,
+    'valid_until': validUntil,
+    'is_active': isActive ? 1 : 0,
+  };
 }

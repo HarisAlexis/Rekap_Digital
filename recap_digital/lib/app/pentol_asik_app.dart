@@ -7,55 +7,37 @@ import '../providers/auth_provider.dart';
 import '../providers/management_provider.dart';
 import '../providers/records_provider.dart';
 import '../screens/admin_dashboard_screen.dart';
-import '../screens/login_screen.dart';
 import '../screens/vendor_dashboard_screen.dart';
-import '../services/api_service.dart';
 
 class PentolAsikApp extends StatelessWidget {
-  const PentolAsikApp({
-    super.key,
-    this.authProvider,
-    this.apiService,
-    this.localStore,
-    this.enableConnectivityListener = true,
-  });
+  const PentolAsikApp({super.key, this.authProvider, this.localStore});
 
   final AuthProvider? authProvider;
-  final ApiService? apiService;
   final LocalStore? localStore;
-  final bool enableConnectivityListener;
 
   @override
   Widget build(BuildContext context) {
+    final store = localStore ?? createPlatformLocalStore();
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<AuthProvider>(
-          create: (_) =>
-              (authProvider ?? AuthProvider(apiService: apiService))..init(),
+          create: (_) => (authProvider ?? AuthProvider())..init(),
         ),
         ChangeNotifierProxyProvider<AuthProvider, ManagementProvider>(
           create: (ctx) => ManagementProvider(
             auth: ctx.read<AuthProvider>(),
-            apiService: apiService,
+            localStore: store,
           ),
           update: (ctx, auth, prev) =>
-              prev ?? ManagementProvider(auth: auth, apiService: apiService),
+              prev ?? ManagementProvider(auth: auth, localStore: store),
         ),
         ChangeNotifierProxyProvider<AuthProvider, RecordsProvider>(
           create: (ctx) => RecordsProvider(
             auth: ctx.read<AuthProvider>(),
-            apiService: apiService,
-            localStore: localStore,
-            enableConnectivityListener: enableConnectivityListener,
+            localStore: store,
           ),
           update: (ctx, auth, prev) =>
-              prev ??
-              RecordsProvider(
-                auth: auth,
-                apiService: apiService,
-                localStore: localStore,
-                enableConnectivityListener: enableConnectivityListener,
-              ),
+              prev ?? RecordsProvider(auth: auth, localStore: store),
         ),
       ],
       child: MaterialApp(
@@ -69,13 +51,10 @@ class PentolAsikApp extends StatelessWidget {
                 body: Center(child: CircularProgressIndicator()),
               );
             }
-            if (!auth.isLoggedIn) {
-              return const LoginScreen();
+            if (auth.isVendor) {
+              return const VendorDashboardScreen();
             }
-            if (auth.isAdmin) {
-              return const AdminDashboardScreen();
-            }
-            return const VendorDashboardScreen();
+            return const AdminDashboardScreen();
           },
         ),
       ),

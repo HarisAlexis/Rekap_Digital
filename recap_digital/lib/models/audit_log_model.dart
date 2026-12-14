@@ -31,7 +31,19 @@ class AuditLogModel {
       beforeJson: json['before_json'] as String?,
       afterJson: json['after_json'] as String?,
       createdAt: (json['created_at'] ?? '') as String,
-      source: (json['source'] ?? 'online') as String,
+      source: (json['source'] ?? 'offline_local') as String,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'actor_user_id': actorUserId,
+    'entity_type': entityType,
+    'entity_id': entityId,
+    'action': action,
+    'before_json': beforeJson,
+    'after_json': afterJson,
+    'created_at': createdAt,
+    'source': source,
+  };
 }

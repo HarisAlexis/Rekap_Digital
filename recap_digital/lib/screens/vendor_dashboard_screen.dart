@@ -29,7 +29,7 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final prov = context.watch<RecordsProvider>();
-    final user = auth.currentUser!;
+    final user = auth.currentUser;
 
     return Scaffold(
       appBar: AppBar(
@@ -48,17 +48,9 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Muat ulang',
-            onPressed: prov.loadData,
-            icon: const Icon(Icons.refresh),
-          ),
-          IconButton(
-            tooltip: 'Keluar',
-            onPressed: () async {
-              await prov.clearCacheOnLogout();
-              await auth.logout();
-            },
-            icon: const Icon(Icons.logout),
+            tooltip: 'Kembali ke Admin',
+            onPressed: auth.switchToAdmin,
+            icon: const Icon(Icons.admin_panel_settings_outlined),
           ),
         ],
       ),
@@ -68,11 +60,7 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Column(
               children: [
-                ConnectionBanner(
-                  status: auth.syncStatus,
-                  pendingCount: 0,
-                  isDemoMode: false,
-                ),
+                ConnectionBanner(status: auth.syncStatus, isDemoMode: false),
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(10),
