@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
 import '../models/cart_model.dart';
 import '../providers/management_provider.dart';
+import '../providers/records_provider.dart';
 import '../widgets/state_views.dart';
 import '../widgets/status_badge.dart';
 
@@ -79,7 +80,11 @@ class _CartVendorManagementScreenState
                   carts: filteredCarts,
                   onAdd: () => _showCartDialog(context, mgmt),
                   onEdit: (c) => _showCartDialog(context, mgmt, cart: c),
-                  onToggle: (c) => mgmt.updateCart(c.id, isActive: !c.isActive),
+                  onToggle: (c) async {
+                    final recordsProv = context.read<RecordsProvider>();
+                    await mgmt.updateCart(c.id, isActive: !c.isActive);
+                    await recordsProv.loadData();
+                  },
                 ),
         ),
       ],
@@ -141,6 +146,9 @@ class _CartVendorManagementScreenState
       ),
     );
     if (ok == true) {
+      final recordsProv = context.mounted
+          ? context.read<RecordsProvider>()
+          : null;
       if (cart == null) {
         await mgmt.addCart(
           cartCode: codeCtrl.text.trim(),
@@ -155,6 +163,7 @@ class _CartVendorManagementScreenState
           description: descCtrl.text.trim(),
         );
       }
+      await recordsProv?.loadData();
     }
   }
 }
