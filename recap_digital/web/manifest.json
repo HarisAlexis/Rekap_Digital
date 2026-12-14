@@ -1,11 +1,11 @@
 {
-    "name": "recap_digital",
-    "short_name": "recap_digital",
+    "name": "Rekap Digital",
+    "short_name": "Rekap Digital",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F5F7FA",
+    "theme_color": "#17324D",
+    "description": "Aplikasi Rekap Digital untuk penjualan, pengeluaran, dan setoran offline.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

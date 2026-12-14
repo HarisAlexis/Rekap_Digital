@@ -41,7 +41,7 @@ class PentolAsikApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp(
-        title: 'Pentol Asik Digital',
+        title: 'Rekap Digital',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         home: Consumer<AuthProvider>(
