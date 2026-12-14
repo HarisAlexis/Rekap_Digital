@@ -5,8 +5,8 @@ import '../config/app_theme.dart';
 import '../models/daily_record_model.dart';
 import '../providers/records_provider.dart';
 import '../utils/formatters.dart';
+import '../widgets/record_detail_card.dart';
 import '../widgets/state_views.dart';
-import '../widgets/status_badge.dart';
 
 class TransactionsScreen extends StatefulWidget {
   const TransactionsScreen({super.key});
@@ -22,7 +22,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   final _salesCtrl = TextEditingController(text: '0');
   final _expenseCtrl = TextEditingController(text: '0');
-  final _actualCtrl = TextEditingController(); // kosong = belum setor (null)
+  final _actualCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
 
   @override
@@ -51,11 +51,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   Future<void> _submitNew(RecordsProvider prov) async {
+    final activeCarts = prov.carts.where((c) => c.isActive).toList();
     final cartId =
         _selectedCartId ??
-        (prov.carts.where((c) => c.isActive).isNotEmpty
-            ? prov.carts.firstWhere((c) => c.isActive).id
-            : null);
+        (activeCarts.isNotEmpty ? activeCarts.first.id : null);
     if (cartId == null) {
       _snack('Pilih gerobak aktif terlebih dahulu', error: true);
       return;
@@ -80,17 +79,26 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     }
 
     final expected = sales - expense;
+    final notesText = _notesCtrl.text.trim();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Konfirmasi Simpan Catatan'),
-        content: Text(
-          'Tanggal: ${formatTanggalIndonesia(_businessDate)}\n'
-          'Sesi: ${_session.fullLabel}\n'
-          'Penjualan: ${formatRupiah(sales)}\n'
-          'Pengeluaran: ${formatRupiah(expense)}\n'
-          'Setoran Seharusnya: ${formatRupiah(expected)}\n'
-          'Setoran Aktual: ${actual == null ? 'Belum setor (NULL)' : formatRupiah(actual)}',
+        title: const Text('Konfirmasi Simpan'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _confirmRow('Tanggal', formatTanggalIndonesia(_businessDate)),
+            _confirmRow('Sesi', _session.fullLabel),
+            _confirmRow('Penjualan', formatRupiah(sales)),
+            _confirmRow('Pengeluaran', formatRupiah(expense)),
+            _confirmRow('Seharusnya', formatRupiah(expected)),
+            _confirmRow(
+              'Setoran Aktual',
+              actual == null ? 'Belum setor' : formatRupiah(actual),
+            ),
+            if (notesText.isNotEmpty) _confirmRow('Catatan', notesText),
+          ],
         ),
         actions: [
           TextButton(
@@ -114,14 +122,44 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         salesAmount: sales,
         expenseAmount: expense,
         actualDeposit: actual,
-        notes: _notesCtrl.text,
+        notes: notesText,
       );
+      _salesCtrl.text = '0';
+      _expenseCtrl.text = '0';
       _actualCtrl.clear();
       _notesCtrl.clear();
-      _snack('Catatan keuangan berhasil disimpan');
+      setState(() {});
+      _snack('Catatan harian berhasil disimpan');
     } catch (e) {
       _snack(e.toString(), error: true);
     }
+  }
+
+  Widget _confirmRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 13,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showEditDialog(
@@ -138,7 +176,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Ubah Catatan & Input Setoran Aktual'),
+        title: const Text('Ubah Data & Setoran'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -167,6 +205,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               const SizedBox(height: 10),
               TextField(
                 controller: noteCtrl,
+                maxLines: 2,
                 decoration: const InputDecoration(labelText: 'Catatan'),
               ),
             ],
@@ -179,7 +218,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Simpan Perubahan'),
+            child: const Text('Simpan'),
           ),
         ],
       ),
@@ -199,7 +238,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         actualDeposit: act,
         notes: noteCtrl.text,
       );
-      _snack('Catatan berhasil diperbarui');
+      _snack('Perubahan berhasil disimpan');
     } catch (e) {
       _snack(e.toString(), error: true);
     }
@@ -209,7 +248,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Batalkan Catatan (Soft Delete)?'),
+        title: const Text('Batalkan Catatan?'),
         content: Text(
           'Catatan tanggal ${formatTanggalIndonesia(rec.businessDate)} (${rec.session.shortLabel}) '
           'akan dibatalkan dan tercatat di audit log.',
@@ -232,7 +271,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     if (ok == true) {
       try {
         await prov.voidRecord(rec);
-        _snack('Catatan dibatalkan dan masuk audit log');
+        _snack('Catatan dibatalkan');
       } catch (e) {
         _snack(e.toString(), error: true);
       }
@@ -272,7 +311,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         children: [
           const TabBar(
             tabs: [
-              Tab(text: 'Input & Riwayat Setoran'),
+              Tab(text: 'Input & Riwayat'),
               Tab(text: 'Audit Log'),
             ],
           ),
@@ -298,166 +337,222 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Form Transaksi & Setoran Harian',
+                              'Input Transaksi Harian',
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 12,
-                              runSpacing: 12,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                SizedBox(
-                                  width: 280,
-                                  child: DropdownButtonFormField<String>(
-                                    isExpanded: true,
-                                    initialValue:
-                                        activeCarts.any(
-                                          (c) => c.id == _selectedCartId,
-                                        )
-                                        ? _selectedCartId
-                                        : null,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Gerobak',
+                            const SizedBox(height: 14),
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final fieldWidth = constraints.maxWidth >= 600
+                                    ? (constraints.maxWidth - 12) / 2
+                                    : constraints.maxWidth;
+                                return Wrap(
+                                  spacing: 12,
+                                  runSpacing: 12,
+                                  children: [
+                                    SizedBox(
+                                      width: fieldWidth,
+                                      child: DropdownButtonFormField<String>(
+                                        isExpanded: true,
+                                        initialValue:
+                                            activeCarts.any(
+                                              (c) => c.id == _selectedCartId,
+                                            )
+                                            ? _selectedCartId
+                                            : null,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Gerobak',
+                                        ),
+                                        items: activeCarts
+                                            .map(
+                                              (c) => DropdownMenuItem(
+                                                value: c.id,
+                                                child: Text(
+                                                  '${c.cartCode} - ${c.cartName}',
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            )
+                                            .toList(),
+                                        onChanged: (v) =>
+                                            setState(() => _selectedCartId = v),
+                                      ),
                                     ),
-                                    items: activeCarts
-                                        .map(
-                                          (c) => DropdownMenuItem(
-                                            value: c.id,
-                                            child: Text(
-                                              '${c.cartCode} - ${c.cartName}',
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
+                                    SizedBox(
+                                      width: fieldWidth,
+                                      child: OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size.fromHeight(
+                                            44,
                                           ),
-                                        )
-                                        .toList(),
-                                    onChanged: (v) =>
-                                        setState(() => _selectedCartId = v),
-                                  ),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed: () async {
-                                    final dt = await showDatePicker(
-                                      context: context,
-                                      initialDate:
-                                          DateTime.tryParse(_businessDate) ??
-                                          DateTime.now(),
-                                      firstDate: DateTime(2024),
-                                      lastDate: DateTime(2030),
-                                    );
-                                    if (dt != null) {
-                                      setState(
-                                        () => _businessDate = dt
-                                            .toIso8601String()
-                                            .substring(0, 10),
-                                      );
-                                    }
-                                  },
-                                  icon: const Icon(
-                                    Icons.calendar_today,
-                                    size: 18,
-                                  ),
-                                  label: Text(
-                                    formatTanggalIndonesia(_businessDate),
-                                  ),
-                                ),
-                                SegmentedButton<WorkSession>(
-                                  segments: const [
-                                    ButtonSegment(
-                                      value: WorkSession.session1,
-                                      label: Text('Sesi 1 (08–14)'),
-                                    ),
-                                    ButtonSegment(
-                                      value: WorkSession.session2,
-                                      label: Text('Sesi 2 (14–20)'),
+                                          alignment: Alignment.centerLeft,
+                                        ),
+                                        onPressed: () async {
+                                          final dt = await showDatePicker(
+                                            context: context,
+                                            initialDate:
+                                                DateTime.tryParse(
+                                                  _businessDate,
+                                                ) ??
+                                                DateTime.now(),
+                                            firstDate: DateTime(2024),
+                                            lastDate: DateTime(2030),
+                                          );
+                                          if (dt != null) {
+                                            setState(
+                                              () => _businessDate = dt
+                                                  .toIso8601String()
+                                                  .substring(0, 10),
+                                            );
+                                          }
+                                        },
+                                        icon: const Icon(
+                                          Icons.calendar_today,
+                                          size: 17,
+                                        ),
+                                        label: Text(
+                                          'Tanggal: ${formatTanggalIndonesia(_businessDate)}',
+                                        ),
+                                      ),
                                     ),
                                   ],
-                                  selected: {_session},
-                                  onSelectionChanged: (s) =>
-                                      setState(() => _session = s.first),
-                                ),
-                              ],
+                                );
+                              },
                             ),
                             const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 12,
-                              runSpacing: 12,
-                              children: [
-                                SizedBox(
-                                  width: 200,
-                                  child: TextField(
-                                    controller: _salesCtrl,
-                                    keyboardType: TextInputType.number,
-                                    onChanged: (_) => setState(() {}),
-                                    decoration: const InputDecoration(
-                                      labelText: 'Penjualan (Rp)',
-                                    ),
+                            SizedBox(
+                              width: double.infinity,
+                              child: SegmentedButton<WorkSession>(
+                                segments: const [
+                                  ButtonSegment(
+                                    value: WorkSession.session1,
+                                    label: Text('Sesi 1 (08.00–14.00)'),
                                   ),
-                                ),
-                                SizedBox(
-                                  width: 200,
-                                  child: TextField(
-                                    controller: _expenseCtrl,
-                                    keyboardType: TextInputType.number,
-                                    onChanged: (_) => setState(() {}),
-                                    decoration: const InputDecoration(
-                                      labelText: 'Pengeluaran (Rp)',
-                                    ),
+                                  ButtonSegment(
+                                    value: WorkSession.session2,
+                                    label: Text('Sesi 2 (14.00–20.00)'),
                                   ),
-                                ),
-                                SizedBox(
-                                  width: 230,
-                                  child: TextField(
-                                    controller: _actualCtrl,
-                                    keyboardType: TextInputType.number,
-                                    onChanged: (_) => setState(() {}),
-                                    decoration: const InputDecoration(
-                                      labelText:
-                                          'Setoran Aktual (kosong = belum)',
+                                ],
+                                selected: {_session},
+                                onSelectionChanged: (s) =>
+                                    setState(() => _session = s.first),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final fieldWidth = constraints.maxWidth >= 600
+                                    ? (constraints.maxWidth - 12) / 2
+                                    : constraints.maxWidth;
+                                return Wrap(
+                                  spacing: 12,
+                                  runSpacing: 12,
+                                  children: [
+                                    SizedBox(
+                                      width: fieldWidth,
+                                      child: TextField(
+                                        controller: _salesCtrl,
+                                        keyboardType: TextInputType.number,
+                                        onChanged: (_) => setState(() {}),
+                                        decoration: const InputDecoration(
+                                          labelText: 'Penjualan (Rp)',
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 240,
-                                  child: TextField(
-                                    controller: _notesCtrl,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Catatan',
+                                    SizedBox(
+                                      width: fieldWidth,
+                                      child: TextField(
+                                        controller: _expenseCtrl,
+                                        keyboardType: TextInputType.number,
+                                        onChanged: (_) => setState(() {}),
+                                        decoration: const InputDecoration(
+                                          labelText: 'Pengeluaran (Rp)',
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
-                              ],
+                                    SizedBox(
+                                      width: fieldWidth,
+                                      child: TextField(
+                                        controller: _actualCtrl,
+                                        keyboardType: TextInputType.number,
+                                        onChanged: (_) => setState(() {}),
+                                        decoration: const InputDecoration(
+                                          labelText: 'Setoran Aktual (kosong = belum setor)',
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: fieldWidth,
+                                      child: TextField(
+                                        controller: _notesCtrl,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Catatan (opsional)',
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
                             const SizedBox(height: 12),
                             Container(
-                              padding: const EdgeInsets.all(10),
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
                               decoration: BoxDecoration(
-                                color: AppColors.backgroundLight,
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.sm,
+                                color: AppColors.navyPrimary.withValues(
+                                  alpha: 0.06,
+                                ),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: AppColors.borderLight,
                                 ),
                               ),
-                              child: Text(
-                                'Kalkulasi Otomatis → Setoran Seharusnya: ${formatRupiah(previewExpected)} | '
-                                'Selisih: ${previewDiff == null ? 'Belum setor' : formatRupiah(previewDiff)}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
+                              child: Wrap(
+                                spacing: 20,
+                                runSpacing: 6,
+                                children: [
+                                  Text(
+                                    'Setoran Seharusnya: ${formatRupiah(previewExpected)}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.navyPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Selisih: ${previewDiff == null ? 'Belum setor' : formatRupiah(previewDiff)}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.orangeAccent,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            FilledButton.icon(
-                              onPressed: () => _submitNew(prov),
-                              icon: const Icon(Icons.save),
-                              label: const Text('Simpan Catatan Harian'),
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 13,
+                                  ),
+                                ),
+                                onPressed: () => _submitNew(prov),
+                                icon: const Icon(Icons.save_rounded),
+                                label: const Text('Simpan Catatan Harian'),
+                              ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
                     Text(
-                      'Riwayat Catatan Harian (${prov.records.length})',
+                      'Riwayat Catatan (${prov.records.length})',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
@@ -468,79 +563,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       )
                     else
                       ...prov.records.map(
-                        (r) => Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 6,
-                                  alignment: WrapAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      '${cartMap[r.cartId] ?? r.cartId} • ${formatTanggalIndonesia(r.businessDate)} (${r.session.shortLabel})',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    Wrap(
-                                      spacing: 6,
-                                      children: [
-                                        StatusBadge.deposit(r.depositStatus),
-                                        StatusBadge.reconciliation(
-                                          r.reconciliationStatus,
-                                        ),
-                                        if (r.isLate)
-                                          StatusBadge.lateIndicator(),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Penjualan: ${formatRupiah(r.salesAmount)} | '
-                                  'Pengeluaran: ${formatRupiah(r.expenseAmount)} | '
-                                  'Seharusnya: ${formatRupiah(r.expectedDeposit)} | '
-                                  'Aktual: ${r.actualDeposit == null ? 'Belum setor' : formatRupiah(r.actualDeposit!)} | '
-                                  'Selisih: ${r.differenceAmount == null ? '-' : formatRupiah(r.differenceAmount!)}',
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    TextButton.icon(
-                                      onPressed: () => _showEditDialog(prov, r),
-                                      icon: const Icon(
-                                        Icons.edit_outlined,
-                                        size: 18,
-                                      ),
-                                      label: const Text('Ubah / Input Setoran'),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    TextButton.icon(
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: AppColors.redWarning,
-                                      ),
-                                      onPressed: () => _confirmVoid(prov, r),
-                                      icon: const Icon(
-                                        Icons.cancel_outlined,
-                                        size: 18,
-                                      ),
-                                      label: const Text('Batalkan'),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
+                        (r) => RecordDetailCard(
+                          record: r,
+                          cartName: cartMap[r.cartId] ?? r.cartId,
+                          onEdit: () => _showEditDialog(prov, r),
+                          onVoid: () => _confirmVoid(prov, r),
                         ),
                       ),
                   ],
                 ),
-                // Audit Log Tab
                 ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
@@ -554,9 +585,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         (a) => Card(
                           margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
-                            leading: const Icon(Icons.history),
+                            leading: const Icon(
+                              Icons.history_rounded,
+                              color: AppColors.navyPrimary,
+                            ),
                             title: Text(
-                              '${a.action.toUpperCase()} • ${a.entityType} (${a.source})',
+                              '${a.action.toUpperCase()} • ${a.entityType}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             subtitle: Text('${a.createdAt}\nID: ${a.entityId}'),
                             isThreeLine: true,

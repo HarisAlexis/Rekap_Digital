@@ -52,8 +52,8 @@ void main() {
     await tester.pumpWidget(PentolAsikApp(localStore: MemoryLocalStore()));
     await tester.pumpAndSettle();
 
-    expect(find.text('PENTOL ASIK DIGITAL'), findsOneWidget);
-    expect(find.textContaining('Mode Offline Mandiri'), findsOneWidget);
+    expect(find.text('REKAP DIGITAL'), findsOneWidget);
+    expect(find.textContaining('Mode Offline'), findsOneWidget);
     expect(find.text('Total Penjualan'), findsOneWidget);
   });
 }

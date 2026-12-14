@@ -18,34 +18,30 @@ class ConnectionBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final storageLabel = kIsWeb
-        ? 'IndexedDB Lokal (Web/PWA)'
-        : 'SQLite Lokal (Perangkat)';
+    final storageLabel = kIsWeb ? 'Browser (IndexedDB)' : 'Perangkat (SQLite)';
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.greenSuccess.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(
-          color: AppColors.greenSuccess.withValues(alpha: 0.35),
-        ),
+        color: AppColors.navyPrimary.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.borderLight),
       ),
       child: Row(
         children: [
           const Icon(
-            Icons.storage_rounded,
-            size: 18,
-            color: AppColors.greenSuccess,
+            Icons.offline_pin_rounded,
+            size: 17,
+            color: AppColors.orangeAccent,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Mode Offline Mandiri • Data tersimpan aman di $storageLabel',
+              'Mode Offline • Tersimpan di $storageLabel',
               style: const TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: AppColors.greenSuccess,
+                color: AppColors.navyPrimary,
               ),
             ),
           ),

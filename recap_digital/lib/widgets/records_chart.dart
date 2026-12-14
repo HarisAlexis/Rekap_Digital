@@ -24,8 +24,8 @@ class RecordsChart extends StatelessWidget {
     if (recent.isEmpty) {
       return const EmptyStateView(
         title: 'Grafik Belum Tersedia',
-        message: 'Belum ada catatan transaksi untuk ditampilkan pada grafik.',
-        icon: Icons.bar_chart,
+        message: 'Tambahkan catatan harian untuk melihat ringkasan grafik.',
+        icon: Icons.bar_chart_rounded,
       );
     }
 
@@ -47,14 +47,12 @@ class RecordsChart extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              isVendorView
-                  ? 'Grafik Setoran Saya'
-                  : 'Grafik Penjualan vs Setoran Aktual',
+              isVendorView ? 'Grafik Setoran' : 'Grafik Penjualan vs Setoran',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 6),
             Wrap(
-              spacing: 14,
+              spacing: 16,
               children: [
                 _legend(
                   isVendorView ? AppColors.navyPrimary : AppColors.orangeAccent,
@@ -65,7 +63,7 @@ class RecordsChart extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             SizedBox(
-              height: 220,
+              height: 200,
               child: BarChart(
                 BarChartData(
                   maxY: maxVal * 1.15,
@@ -106,7 +104,7 @@ class RecordsChart extends StatelessWidget {
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 52,
+                        reservedSize: 50,
                         getTitlesWidget: (val, _) => Text(
                           val >= 1000000
                               ? '${(val / 1000000).toStringAsFixed(1)}jt'

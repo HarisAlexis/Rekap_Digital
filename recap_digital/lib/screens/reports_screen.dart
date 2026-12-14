@@ -6,9 +6,9 @@ import '../providers/auth_provider.dart';
 import '../providers/records_provider.dart';
 import '../services/report_service.dart';
 import '../utils/formatters.dart';
+import '../widgets/record_detail_card.dart';
 import '../widgets/records_chart.dart';
 import '../widgets/state_views.dart';
-import '../widgets/status_badge.dart';
 import '../widgets/summary_card.dart';
 
 class ReportsScreen extends StatefulWidget {
@@ -227,42 +227,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
           )
         else
           ...filtered.map(
-            (r) => Card(
-              margin: const EdgeInsets.only(bottom: 10),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      alignment: WrapAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '${cartMap[r.cartId] ?? r.cartId} • ${formatTanggalIndonesia(r.businessDate)} (${r.session.shortLabel})',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        Wrap(
-                          spacing: 6,
-                          children: [
-                            StatusBadge.deposit(r.depositStatus),
-                            StatusBadge.reconciliation(r.reconciliationStatus),
-                            if (r.isLate) StatusBadge.lateIndicator(),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${widget.isVendorView ? '' : 'Penjualan: ${formatRupiah(r.salesAmount)} | Keluar: ${formatRupiah(r.expenseAmount)} | '}'
-                      'Seharusnya: ${formatRupiah(r.expectedDeposit)} | '
-                      'Aktual: ${r.actualDeposit == null ? 'Belum setor' : formatRupiah(r.actualDeposit!)} | '
-                      'Selisih: ${r.differenceAmount == null ? '-' : formatRupiah(r.differenceAmount!)}',
-                    ),
-                  ],
-                ),
-              ),
+            (r) => RecordDetailCard(
+              record: r,
+              cartName: cartMap[r.cartId] ?? r.cartId,
+              isVendorView: widget.isVendorView,
             ),
           ),
       ],

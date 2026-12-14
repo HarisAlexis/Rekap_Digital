@@ -2,14 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
-import '../models/daily_record_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/records_provider.dart';
 import '../utils/formatters.dart';
 import '../widgets/connection_banner.dart';
+import '../widgets/record_detail_card.dart';
 import '../widgets/records_chart.dart';
 import '../widgets/state_views.dart';
-import '../widgets/status_badge.dart';
 import '../widgets/summary_card.dart';
 import 'cart_vendor_management_screen.dart';
 import 'reports_screen.dart';
@@ -36,14 +35,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final user = auth.currentUser;
     final isDesktop = MediaQuery.of(context).size.width >= 840;
 
     const destinations = [
       NavigationDestination(
         icon: Icon(Icons.dashboard_outlined),
         selectedIcon: Icon(Icons.dashboard),
-        label: 'Dashboard',
+        label: 'Ringkasan',
       ),
       NavigationDestination(
         icon: Icon(Icons.storefront_outlined),
@@ -71,16 +69,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(gradient: AppColors.brandGradient),
+        ),
+        title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'PENTOL ASIK DIGITAL',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            Text(
+              'REKAP DIGITAL',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
             Text(
-              '${user.name} • ${user.role.label}',
-              style: const TextStyle(fontSize: 12, color: Colors.white70),
+              'Kelola Penjualan, Pengeluaran & Setoran',
+              style: TextStyle(fontSize: 11.5, color: Colors.white70),
             ),
           ],
         ),
@@ -169,7 +170,7 @@ class _AdminOverviewTab extends StatelessWidget {
           builder: (context, constraints) {
             final columns = constraints.maxWidth >= 900
                 ? 4
-                : (constraints.maxWidth >= 560 ? 2 : 1);
+                : (constraints.maxWidth >= 520 ? 2 : 1);
             final cardWidth =
                 (constraints.maxWidth - (columns - 1) * 12) / columns;
             return Wrap(
@@ -222,7 +223,7 @@ class _AdminOverviewTab extends StatelessWidget {
         RecordsChart(records: records, cartNames: cartMap),
         const SizedBox(height: AppSpacing.md),
         Text(
-          'Status Setoran Gerobak Terbaru',
+          'Setoran Gerobak Terbaru',
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 8),
@@ -235,72 +236,12 @@ class _AdminOverviewTab extends StatelessWidget {
           ...records
               .take(10)
               .map(
-                (r) => _RecordStatusCard(
+                (r) => RecordDetailCard(
                   record: r,
                   cartName: cartMap[r.cartId] ?? r.cartId,
                 ),
               ),
       ],
-    );
-  }
-}
-
-class _RecordStatusCard extends StatelessWidget {
-  const _RecordStatusCard({required this.record, required this.cartName});
-
-  final DailyRecordModel record;
-  final String cartName;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  '$cartName • ${record.session.fullLabel}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14.5,
-                  ),
-                ),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    StatusBadge.deposit(record.depositStatus),
-                    StatusBadge.reconciliation(record.reconciliationStatus),
-                    if (record.isLate) StatusBadge.lateIndicator(),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Tanggal: ${formatTanggalIndonesia(record.businessDate)} | '
-              'Penjualan: ${formatRupiah(record.salesAmount)} | '
-              'Pengeluaran: ${formatRupiah(record.expenseAmount)}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Seharusnya: ${formatRupiah(record.expectedDeposit)} | '
-              'Aktual: ${record.actualDeposit == null ? 'Belum setor' : formatRupiah(record.actualDeposit!)} | '
-              'Selisih: ${record.differenceAmount == null ? '-' : formatRupiah(record.differenceAmount!)}',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

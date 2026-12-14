@@ -33,12 +33,15 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(gradient: AppColors.brandGradient),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'PENTOL ASIK DIGITAL',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              'REKAP DIGITAL',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
             Text(
               '${user.name} • ${user.role.label}',
