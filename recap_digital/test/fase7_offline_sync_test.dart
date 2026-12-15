@@ -6,6 +6,7 @@ import 'package:recap_digital/local/local_store_web.dart';
 import 'package:recap_digital/providers/auth_provider.dart';
 import 'package:recap_digital/providers/management_provider.dart';
 import 'package:recap_digital/providers/records_provider.dart';
+import 'package:recap_digital/services/backup_service.dart';
 import 'package:recap_digital/utils/formatters.dart';
 
 void main() {
@@ -74,6 +75,21 @@ void main() {
         (c) => c.cartCode == 'GRB-04' && c.cartName == 'Gerobak Kampus',
       ),
       isTrue,
+    );
+
+    // Uji Ekspor & Impor Backup JSON antar perangkat
+    final backupJson = await BackupService.buildBackupJson(store2);
+    final phoneStore = MemoryLocalStore();
+    final summary = await BackupService.importBackupJson(
+      phoneStore,
+      backupJson,
+    );
+    expect(summary.cartsCount, 4);
+
+    final phoneCarts = await phoneStore.getCarts();
+    expect(
+      phoneCarts.firstWhere((c) => c.id == 'cart-01').cartName,
+      'Gerobak Pusat Baru',
     );
   });
 }

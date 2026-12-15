@@ -4,5 +4,13 @@ import 'file_saver_stub.dart'
     as impl;
 
 Future<String> saveAndShareExcelBytes(List<int> bytes, String filename) {
-  return impl.saveExcelBytesImpl(bytes, filename);
+  return impl.saveBytesImpl(
+    bytes,
+    filename,
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  );
+}
+
+Future<String> saveAndShareJsonBytes(List<int> bytes, String filename) {
+  return impl.saveBytesImpl(bytes, filename, 'application/json');
 }

@@ -27,6 +27,7 @@ class RecordsProvider extends ChangeNotifier {
 
   bool get loading => _loading;
   String? get error => _error;
+  LocalStore get localStore => _local;
   List<CartModel> get carts {
     if (auth.isVendor) {
       return List.unmodifiable(
