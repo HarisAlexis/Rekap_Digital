@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:idb_shim/idb_browser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/assignment_model.dart';
@@ -11,35 +10,16 @@ import '../models/daily_record_model.dart';
 import '../models/user_model.dart';
 import 'local_store.dart';
 
-class IndexedDbLocalStore implements LocalStore {
-  static const _dbName = 'pentol_asik_offline_v3';
-  static const _storeName = 'kv_json_store';
-  Database? _db;
-  SharedPreferences? _prefsFallback;
+/// Penyimpanan lokal Web berbasis SharedPreferences (localStorage) yang persisten
+/// di seluruh reload/tutup browser dan bebas dari bug transaksi IndexedDB.
+class WebLocalStore implements LocalStore {
+  static const _prefix = 'rekap_digital_v1_';
+  SharedPreferences? _prefs;
   Future<void> _writeChain = Future.value();
 
   @override
   Future<void> init() async {
-    if (_db != null || _prefsFallback != null) return;
-    try {
-      final factory = getIdbFactory();
-      if (factory != null) {
-        _db = await factory.open(
-          _dbName,
-          version: 1,
-          onUpgradeNeeded: (event) {
-            final db = event.database;
-            if (!db.objectStoreNames.contains(_storeName)) {
-              db.createObjectStore(_storeName);
-            }
-          },
-        );
-        return;
-      }
-    } catch (_) {
-      // Fallback ke SharedPreferences jika IndexedDB diblokir browser
-    }
-    _prefsFallback = await SharedPreferences.getInstance();
+    _prefs ??= await SharedPreferences.getInstance();
   }
 
   Future<T> _synchronized<T>(Future<T> Function() action) {
@@ -56,36 +36,20 @@ class IndexedDbLocalStore implements LocalStore {
 
   Future<List<Map<String, dynamic>>> _readList(String key) async {
     await init();
-    Object? raw;
-    if (_db != null) {
-      final txn = _db!.transaction(_storeName, idbModeReadOnly);
-      raw = await txn.objectStore(_storeName).getObject(key);
-      await txn.completed;
-    } else {
-      raw = _prefsFallback?.getString('idb_$key');
-    }
-
-    if (raw is String && raw.isNotEmpty) {
+    final raw = _prefs!.getString('$_prefix$key');
+    if (raw == null || raw.isEmpty) return [];
+    try {
       final decoded = jsonDecode(raw);
       if (decoded is List) {
         return decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
       }
-    } else if (raw is List) {
-      return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    }
+    } catch (_) {}
     return [];
   }
 
   Future<void> _writeList(String key, List<Map<String, dynamic>> items) async {
     await init();
-    final encoded = jsonEncode(items);
-    if (_db != null) {
-      final txn = _db!.transaction(_storeName, idbModeReadWrite);
-      await txn.objectStore(_storeName).put(encoded, key);
-      await txn.completed;
-    } else {
-      await _prefsFallback?.setString('idb_$key', encoded);
-    }
+    await _prefs!.setString('$_prefix$key', jsonEncode(items));
   }
 
   Future<void> _upsertItem(String key, Map<String, dynamic> item) {
@@ -162,4 +126,4 @@ class IndexedDbLocalStore implements LocalStore {
   }
 }
 
-LocalStore createLocalStoreImpl() => IndexedDbLocalStore();
+LocalStore createLocalStoreImpl() => WebLocalStore();

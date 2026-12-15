@@ -18,7 +18,9 @@ class ConnectionBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final storageLabel = kIsWeb ? 'Browser (IndexedDB)' : 'Perangkat (SQLite)';
+    final storageLabel = kIsWeb
+        ? 'Browser (Penyimpanan Lokal)'
+        : 'Perangkat (SQLite)';
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
